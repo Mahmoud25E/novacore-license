@@ -78,13 +78,8 @@
     <input id="auth-email" type="email" autocomplete="username" dir="ltr" placeholder="you@example.com">
     <label>الباسورد</label>
     <input id="auth-pass" type="password" autocomplete="current-password" dir="ltr">
-    <div id="auth-pass2-box" class="hidden">
-      <label>الباسورد تاني</label>
-      <input id="auth-pass2" type="password" autocomplete="new-password" dir="ltr">
-    </div>
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
       <button id="btn-auth" type="button">دخول</button>
-      <button id="btn-toggle-mode" type="button" class="sec">إنشاء حساب أول مرة</button>
       <button id="btn-forgot" type="button" class="ghost">نسيت الباسورد</button>
     </div>
     <div id="auth-msg" class="msg"></div>
@@ -197,7 +192,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, signOut, sendPasswordResetEmail
+  signOut, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
 
@@ -362,21 +357,6 @@ function renderApp(){
 }
 
 /* ================= حساب Firebase ================= */
-let MODE = "signin";   // signin | signup
-
-function setMode(mode){
-  MODE = mode;
-  const signup = mode === "signup";
-  $("auth-title").textContent = signup ? "إنشاء حساب أول مرة" : "دخول";
-  $("auth-sub").textContent = signup ? "اعمل حسابك مرة واحدة بالإيميل والباسورد، وبعدها ادخل بيه من أي جهاز." :
-                                       "ادخل بإيميلك وباسورد الحساب.";
-  $("btn-auth").textContent = signup ? "إنشاء الحساب" : "دخول";
-  $("btn-toggle-mode").textContent = signup ? "رجوع لدخول" : "إنشاء حساب أول مرة";
-  $("auth-pass2-box").classList.toggle("hidden", !signup);
-  $("btn-forgot").classList.toggle("hidden", signup);
-  $("auth-pass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
-  hide($("auth-msg"));
-}
 
 const AUTH_ERRORS = {
   "auth/invalid-email": "الإيميل مش صالح.",
@@ -394,22 +374,15 @@ function authError(e){
   return AUTH_ERRORS[e && e.code] || ("حصل خطأ: " + ((e && (e.code || e.message)) || "غير معروف"));
 }
 
-$("btn-toggle-mode").onclick = () => setMode(MODE === "signin" ? "signup" : "signin");
-
 $("btn-auth").onclick = async () => {
   const m = $("auth-msg"); hide(m);
   const email = $("auth-email").value.trim();
   const pass = $("auth-pass").value;
   if (!email) return say(m, "اكتب الإيميل.", false);
   if (!pass) return say(m, "اكتب الباسورد.", false);
-  if (MODE === "signup" && pass !== $("auth-pass2").value) return say(m, "الباسوردين مش زي بعض.", false);
   $("btn-auth").disabled = true;
   try {
-    if (MODE === "signup") {
-      await createUserWithEmailAndPassword(auth, email, pass);
-    } else {
-      await signInWithEmailAndPassword(auth, email, pass);
-    }
+    await signInWithEmailAndPassword(auth, email, pass);
   } catch (e) {
     say(m, authError(e), false);
   } finally {
@@ -417,7 +390,6 @@ $("btn-auth").onclick = async () => {
   }
 };
 $("auth-pass").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-auth").click(); });
-$("auth-pass2").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-auth").click(); });
 
 $("btn-forgot").onclick = async () => {
   const m = $("auth-msg"); hide(m);
@@ -443,7 +415,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) {
     CURRENT = null;
     $("btn-signout").classList.add("hidden");
-    setMode("signin");
+    hide($("auth-msg"));
     show("auth");
     return;
   }

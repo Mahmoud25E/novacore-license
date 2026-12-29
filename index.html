@@ -58,20 +58,44 @@
       <div class="logo">N</div>
       <div><b>NOVACORE</b><span>مولّد مفاتيح الترخيص</span></div>
     </div>
-    <span class="badge">صفحة ساكنة — مفيش سيرفر</span>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="badge">دخول بحساب Firebase</span>
+      <button id="btn-signout" class="sec hidden" type="button" style="padding:7px 12px;font-size:12.5px">خروج</button>
+    </div>
   </header>
 
   <div class="note info">
-    الصفحة دي ساكنة (GitHub Pages) — مفيش سيرفر وراها بيحرس حاجة. «الدخول» هنا معناه إن
-    مفتاحك الخاص متشفّر بالباسورد بتاعك، ومحدش يقدر يوقّع من غير الباسورد ده. المفتاح الخاص
-    عمره ما بيطلع من المتصفح بتاعك.
+    الصفحة ساكنة على GitHub Pages، والدخول بحساب Firebase (إيميل + باسورد). مفتاحك الخاص بيتشفّر
+    بباسورد تاني انت بس اللي بتعرفه، والمشفّر بس هو اللي بيتحفظ في Firestore عشان يفتح معاك على أي
+    جهاز. المفتاح الخاص نفسه وباسورد تشفيره عمرهم ما بيتبعتوا لأي سيرفر.
   </div>
+
+  <!-- ===================== دخول الحساب ===================== -->
+  <section id="auth" class="card hidden">
+    <h2 id="auth-title">دخول</h2>
+    <p class="sm" id="auth-sub">ادخل بإيميلك وباسورد الحساب.</p>
+    <label>الإيميل</label>
+    <input id="auth-email" type="email" autocomplete="username" dir="ltr" placeholder="you@example.com">
+    <label>الباسورد</label>
+    <input id="auth-pass" type="password" autocomplete="current-password" dir="ltr">
+    <div id="auth-pass2-box" class="hidden">
+      <label>الباسورد تاني</label>
+      <input id="auth-pass2" type="password" autocomplete="new-password" dir="ltr">
+    </div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="btn-auth" type="button">دخول</button>
+      <button id="btn-toggle-mode" type="button" class="sec">إنشاء حساب أول مرة</button>
+      <button id="btn-forgot" type="button" class="ghost">نسيت الباسورد</button>
+    </div>
+    <div id="auth-msg" class="msg"></div>
+  </section>
 
   <!-- ===================== أول إعداد ===================== -->
   <section id="setup" class="card hidden">
     <h2>إعداد أول مرة</h2>
     <p class="sm">اختار باسورد للمفتاح الخاص. الباسورد ده بيفك تشفير المفتاح — لو ضاع، المفتاح الخاص
-      مش هينفع تاني (تقدر تولّد زوج جديد، بس المفاتيح القديمة بتوقف).</p>
+      مش هينفع تاني (تقدر تولّد زوج جديد، بس المفاتيح القديمة بتوقف). المشفّر بس هو اللي بيتحفظ في
+      Firestore، والباسورد ده مش بيتحفظ ولا بيتبعت في أي حتة.</p>
 
     <div id="setup-tabs" class="row" style="margin:10px 0">
       <button id="tab-gen" type="button">ولّد زوج مفاتيح جديد</button>
@@ -99,7 +123,7 @@
     <div id="setup-msg" class="msg"></div>
   </section>
 
-  <!-- ===================== دخول ===================== -->
+  <!-- ===================== فك تشفير المفتاح ===================== -->
   <section id="login" class="card hidden">
     <h2>دخول</h2>
     <p class="sm">اكتب باسوردك لفك تشفير المفتاح الخاص. الباسورد الغلط مش بيوقّع أي مفتاح.</p>
@@ -169,8 +193,27 @@
   <footer>Developed By Eng. Mahmoud Abdelwahab</footer>
 </div>
 
-<script>
-"use strict";
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, signOut, sendPasswordResetEmail
+} from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
+
+/* ================= Firebase ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyD2sxneXsbkT8VZ3Xi3kvK8ETnVzwiYhKg",
+  authDomain: "mahami-tasks-70683.firebaseapp.com",
+  projectId: "mahami-tasks-70683",
+  storageBucket: "mahami-tasks-70683.firebasestorage.app",
+  messagingSenderId: "881052494817",
+  appId: "1:881052494817:web:699f063571de751cc9c0a0"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+
 /* ================= أدوات ================= */
 const $ = (id) => document.getElementById(id);
 const enc = new TextEncoder();
@@ -211,8 +254,13 @@ function say(el, text, ok){
 function hide(el){ el.className = "msg"; el.textContent = ""; }
 
 /* ================= تشفير المفتاح الخاص ================= */
-const STORE = "nv_license_v1";
 const ITER = 250000;
+let CURRENT = null;   // Firebase user
+let REC = null;       // المشفّر اللي في Firestore
+
+function userDocRef(){
+  return doc(db, "users", CURRENT.uid);
+}
 
 async function deriveKey(password, salt){
   const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
@@ -221,28 +269,28 @@ async function deriveKey(password, salt){
     base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
 }
 
-async function sealPrivate(pkcs8, password, pubHex){
+async function sealAndSave(pkcs8, password, pubHex){
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(password, salt);
   const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, pkcs8);
   const rec = {v:1, salt:b64u(salt), iv:b64u(iv), ct:b64u(ct), pub:pubHex, at:Date.now()};
-  localStorage.setItem(STORE, JSON.stringify(rec));
+  await setDoc(userDocRef(), rec);
+  REC = rec;
   return rec;
 }
 
 async function openPrivate(password){
-  const rec = JSON.parse(localStorage.getItem(STORE) || "null");
-  if (!rec) throw new Error("مفيش مفتاح محفوظ على الجهاز ده.");
-  const key = await deriveKey(password, unb64u(rec.salt));
+  if (!REC || !REC.ct) throw new Error("مفيش مفتاح محفوظ للحساب ده.");
+  const key = await deriveKey(password, unb64u(REC.salt));
   let pkcs8;
   try {
-    pkcs8 = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64u(rec.iv)}, key, unb64u(rec.ct));
+    pkcs8 = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64u(REC.iv)}, key, unb64u(REC.ct));
   } catch (e) {
     throw new Error("الباسورد غلط — المفتاح الخاص ما اتفكّش.");
   }
   const priv = await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]);
-  return {priv, pub:rec.pub};
+  return {priv, pub:REC.pub};
 }
 
 /* ================= Ed25519 ================= */
@@ -277,7 +325,6 @@ async function importExisting(text){
 }
 
 async function pubFromPkcs8(pkcs8){
-  // المفتاح العام بيطلع من تصدير JWK للمفتاح الخاص: jwk.x هو المفتاح العام (base64url).
   const priv = await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, true, ["sign"]);
   try {
     const jwk = await crypto.subtle.exportKey("jwk", priv);
@@ -296,7 +343,7 @@ async function signKey(priv, payload){
 let SESSION = null;   // {priv, pub}
 
 function show(which){
-  for (const id of ["setup","login","app"]) $(id).classList.add("hidden");
+  for (const id of ["auth","setup","login","app"]) $(id).classList.add("hidden");
   $(which).classList.remove("hidden");
 }
 
@@ -305,12 +352,8 @@ function fmtDate(sec){
   return d.toISOString().slice(0,10);
 }
 
-function pubLine(pubHex){
-  return pubHex ? pubHex : "—";
-}
-
 function renderApp(){
-  $("pub").textContent = pubLine(SESSION.pub);
+  $("pub").textContent = SESSION.pub ? SESSION.pub : "—";
   show("app");
   if (!$("expires").value){
     const d = new Date(); d.setFullYear(d.getFullYear()+1);
@@ -318,13 +361,107 @@ function renderApp(){
   }
 }
 
-function boot(){
-  const rec = JSON.parse(localStorage.getItem(STORE) || "null");
-  if (rec && rec.ct) { show("login"); $("pw").focus(); }
-  else { show("setup"); }
+/* ================= حساب Firebase ================= */
+let MODE = "signin";   // signin | signup
+
+function setMode(mode){
+  MODE = mode;
+  const signup = mode === "signup";
+  $("auth-title").textContent = signup ? "إنشاء حساب أول مرة" : "دخول";
+  $("auth-sub").textContent = signup ? "اعمل حسابك مرة واحدة بالإيميل والباسورد، وبعدها ادخل بيه من أي جهاز." :
+                                       "ادخل بإيميلك وباسورد الحساب.";
+  $("btn-auth").textContent = signup ? "إنشاء الحساب" : "دخول";
+  $("btn-toggle-mode").textContent = signup ? "رجوع لدخول" : "إنشاء حساب أول مرة";
+  $("auth-pass2-box").classList.toggle("hidden", !signup);
+  $("btn-forgot").classList.toggle("hidden", signup);
+  $("auth-pass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+  hide($("auth-msg"));
 }
 
-/* إعداد: توليد */
+const AUTH_ERRORS = {
+  "auth/invalid-email": "الإيميل مش صالح.",
+  "auth/invalid-credential": "الإيميل أو الباسورد غلط.",
+  "auth/wrong-password": "الإيميل أو الباسورد غلط.",
+  "auth/user-not-found": "مفيش حساب بالإيميل ده — استخدم «إنشاء حساب أول مرة».",
+  "auth/email-already-in-use": "فيه حساب بالإيميل ده بالفعل — ارجع لـ«دخول».",
+  "auth/weak-password": "الباسورد لازم 6 حروف على الأقل.",
+  "auth/too-many-requests": "محاولات كتير — استنى شوية وجرب تاني.",
+  "auth/network-request-failed": "مشكلة في الشبكة — اتأكد من النت وجرب تاني.",
+  "auth/operation-not-allowed": "الدخول بالإيميل والباسورد مش مفعّل في المشروع.",
+  "auth/missing-password": "اكتب الباسورد."
+};
+function authError(e){
+  return AUTH_ERRORS[e && e.code] || ("حصل خطأ: " + ((e && (e.code || e.message)) || "غير معروف"));
+}
+
+$("btn-toggle-mode").onclick = () => setMode(MODE === "signin" ? "signup" : "signin");
+
+$("btn-auth").onclick = async () => {
+  const m = $("auth-msg"); hide(m);
+  const email = $("auth-email").value.trim();
+  const pass = $("auth-pass").value;
+  if (!email) return say(m, "اكتب الإيميل.", false);
+  if (!pass) return say(m, "اكتب الباسورد.", false);
+  if (MODE === "signup" && pass !== $("auth-pass2").value) return say(m, "الباسوردين مش زي بعض.", false);
+  $("btn-auth").disabled = true;
+  try {
+    if (MODE === "signup") {
+      await createUserWithEmailAndPassword(auth, email, pass);
+    } else {
+      await signInWithEmailAndPassword(auth, email, pass);
+    }
+  } catch (e) {
+    say(m, authError(e), false);
+  } finally {
+    $("btn-auth").disabled = false;
+  }
+};
+$("auth-pass").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-auth").click(); });
+$("auth-pass2").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-auth").click(); });
+
+$("btn-forgot").onclick = async () => {
+  const m = $("auth-msg"); hide(m);
+  const email = $("auth-email").value.trim();
+  if (!email) return say(m, "اكتب الإيميل الأول عشان نبعت عليه لينك تغيير الباسورد.", false);
+  try {
+    await sendPasswordResetEmail(auth, email);
+    say(m, "بعتنا لينك تغيير الباسورد على الإيميل " + email + " — افتحه وغيّر الباسورد.", true);
+  } catch (e) {
+    say(m, authError(e), false);
+  }
+};
+
+$("btn-signout").onclick = async () => {
+  SESSION = null; REC = null;
+  await signOut(auth);
+};
+
+/* حالة الدخول: بتحدد الشاشة اللي تظهر */
+onAuthStateChanged(auth, async (user) => {
+  SESSION = null;
+  REC = null;
+  if (!user) {
+    CURRENT = null;
+    $("btn-signout").classList.add("hidden");
+    setMode("signin");
+    show("auth");
+    return;
+  }
+  CURRENT = user;
+  $("btn-signout").classList.remove("hidden");
+  try {
+    const snap = await getDoc(userDocRef());
+    REC = snap.exists() ? snap.data() : null;
+  } catch (e) {
+    show("auth");
+    say($("auth-msg"), "دخلت الحساب بس مش قادر أقرأ المفتاح من Firestore: " + ((e && e.message) || e), false);
+    return;
+  }
+  if (REC && REC.ct) { show("login"); $("pw").focus(); }
+  else { show("setup"); }
+});
+
+/* ================= إعداد: توليد ================= */
 $("tab-gen").onclick = () => {
   $("tab-gen").className = ""; $("tab-imp").className = "sec";
   $("gen-box").classList.remove("hidden"); $("imp-box").classList.add("hidden");
@@ -339,38 +476,46 @@ $("btn-gen").onclick = async () => {
   const p1 = $("pw1").value, p2 = $("pw2").value;
   if (p1.length < 10) return say(m, "الباسورد لازم 10 حروف على الأقل.", false);
   if (p1 !== p2) return say(m, "الباسوردين مش زي بعض.", false);
+  if (!CURRENT) return say(m, "لازم تدخل الحساب الأول.", false);
+  $("btn-gen").disabled = true;
   try {
     const {pkcs8, pub} = await newPair();
-    await sealPrivate(pkcs8, p1, pub);
+    await sealAndSave(pkcs8, p1, pub);
     SESSION = {priv: await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]), pub};
     $("pw1").value = $("pw2").value = "";
     renderApp();
-    say($("pub-msg"), "اتولّد زوج مفاتيح جديد على الجهاز ده. ابعت السطر فوق لمهندس NOVACORE.", true);
+    say($("pub-msg"), "اتولّد زوج مفاتيح جديد واتحفظ مشفّر على حسابك. ابعت السطر فوق لمهندس NOVACORE.", true);
   } catch (e) {
     say(m, e.message || "حصلت مشكلة في توليد المفتاح.", false);
+  } finally {
+    $("btn-gen").disabled = false;
   }
 };
 
-/* إعداد: استيراد */
+/* ================= إعداد: استيراد ================= */
 $("btn-imp").onclick = async () => {
   const m = $("setup-msg"); hide(m);
   const p1 = $("imp-pw1").value, p2 = $("imp-pw2").value;
   if (p1.length < 10) return say(m, "الباسورد لازم 10 حروف على الأقل.", false);
   if (p1 !== p2) return say(m, "الباسوردين مش زي بعض.", false);
+  if (!CURRENT) return say(m, "لازم تدخل الحساب الأول.", false);
+  $("btn-imp").disabled = true;
   try {
     const {pkcs8, pub} = await importExisting($("imp-key").value);
-    await sealPrivate(pkcs8, p1, pub);
+    await sealAndSave(pkcs8, p1, pub);
     SESSION = {priv: await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]), pub};
     $("imp-key").value = $("imp-pw1").value = $("imp-pw2").value = "";
     renderApp();
-    say($("pub-msg"), pub ? "المفتاح اتستورد واتشفّر. ابعت السطر فوق." :
+    say($("pub-msg"), pub ? "المفتاح اتستورد واتشفّر واتحفظ على حسابك. ابعت السطر فوق." :
         "المفتاح اتستورد، بس المتصفح مش عارف يطلع المفتاح العام — هاته من مصدره.", pub ? true : false);
   } catch (e) {
     say(m, e.message || "المفتاح مش مقروء.", false);
+  } finally {
+    $("btn-imp").disabled = false;
   }
 };
 
-/* دخول */
+/* ================= فك التشفير ================= */
 $("btn-login").onclick = async () => {
   const m = $("login-msg"); hide(m);
   try {
@@ -385,14 +530,13 @@ $("btn-login").onclick = async () => {
 $("pw").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-login").click(); });
 
 $("btn-reset").onclick = () => {
-  if (!confirm("ده هيمسح المفتاح المشفّر من الجهاز ده. المفاتيح اللي وزّعتها هتفضل زي ما هي. نكمل؟")) return;
-  localStorage.removeItem(STORE);
+  if (!confirm("ده هيمسح المفتاح المشفّر من حسابك ويخليك تبدأ إعداد جديد. المفاتيح اللي وزّعتها هتفضل زي ما هي. نكمل؟")) return;
   show("setup");
 };
 
-$("btn-lock").onclick = () => { SESSION = null; boot(); };
+$("btn-lock").onclick = () => { SESSION = null; show("login"); };
 
-/* توليد المفتاح */
+/* ================= توليد المفتاح ================= */
 $("btn-make").onclick = async () => {
   const m = $("make-msg"); hide(m);
   if (!SESSION) return say(m, "لازم تدخل الأول.", false);
@@ -419,7 +563,7 @@ $("btn-make").onclick = async () => {
   }
 };
 
-/* نسخ */
+/* ================= نسخ ================= */
 function copyText(text, okEl, okMsg){
   const done = () => say(okEl, okMsg, true);
   if (navigator.clipboard && navigator.clipboard.writeText){
@@ -434,8 +578,6 @@ function fallbackCopy(text, done){
 }
 $("btn-copy-key").onclick = () => copyText($("key").textContent, $("make-msg"), "المفتاح اتنسخ.");
 $("btn-copy-pub").onclick = () => copyText($("pub").textContent, $("pub-msg"), "سطر المفتاح العام اتنسخ.");
-
-boot();
 </script>
 </body>
 </html>

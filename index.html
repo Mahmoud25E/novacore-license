@@ -1,0 +1,441 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVACORE — مولّد مفاتيح الترخيص</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#131c2e; --card2:#0f1728; --line:#22304a;
+    --txt:#e8eefc; --muted:#93a3bd; --accent:#2dd4bf; --accent2:#3b82f6;
+    --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;line-height:1.7}
+  .wrap{max-width:940px;margin:0 auto;padding:26px 18px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+        display:flex;align-items:center;justify-content:center;font-weight:700;color:#04121f}
+  .brand b{font-size:17px;letter-spacing:.5px}
+  .brand span{display:block;font-size:12px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:16px}
+  .card p.sm{font-size:12.5px;color:var(--muted);margin:6px 0}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+        border-radius:9px;padding:10px 12px;font-family:inherit;font-size:14px}
+  input:focus,textarea:focus{outline:1px solid var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > *{flex:1 1 200px}
+  button{cursor:pointer;border:0;border-radius:9px;padding:11px 18px;font-family:inherit;
+         font-size:14px;font-weight:600;background:var(--accent);color:#04121f}
+  button.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.ghost{background:transparent;color:var(--accent);border:1px dashed var(--line);font-weight:500}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .note{border-inline-start:3px solid var(--warn);background:#1b1a10;color:#f3e3b6;
+        padding:10px 12px;border-radius:8px;font-size:12.5px;margin:10px 0}
+  .note.info{border-color:var(--accent2);background:#0e1a2b;color:#cfe0f7}
+  .msg{padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0;display:none}
+  .msg.ok{display:block;background:#0f2418;border:1px solid #1f5f3a;color:#b9f0cd}
+  .msg.err{display:block;background:#2a1214;border:1px solid #6b2630;color:#ffc9cf}
+  .keybox{background:#08101d;border:1px solid var(--line);border-radius:10px;padding:12px;
+          font-family:Consolas,monospace;font-size:12.5px;direction:ltr;text-align:left;
+          word-break:break-all;color:#bfe9e2;max-height:170px;overflow:auto}
+  .pub{font-family:Consolas,monospace;font-size:12.5px;direction:ltr;text-align:left;
+       background:#08101d;border:1px solid var(--line);border-radius:9px;padding:10px;word-break:break-all}
+  .muted{color:var(--muted)}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
+  .hidden{display:none !important}
+  .badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">N</div>
+      <div><b>NOVACORE</b><span>مولّد مفاتيح الترخيص</span></div>
+    </div>
+    <span class="badge">صفحة ساكنة — مفيش سيرفر</span>
+  </header>
+
+  <div class="note info">
+    الصفحة دي ساكنة (GitHub Pages) — مفيش سيرفر وراها بيحرس حاجة. «الدخول» هنا معناه إن
+    مفتاحك الخاص متشفّر بالباسورد بتاعك، ومحدش يقدر يوقّع من غير الباسورد ده. المفتاح الخاص
+    عمره ما بيطلع من المتصفح بتاعك.
+  </div>
+
+  <!-- ===================== أول إعداد ===================== -->
+  <section id="setup" class="card hidden">
+    <h2>إعداد أول مرة</h2>
+    <p class="sm">اختار باسورد للمفتاح الخاص. الباسورد ده بيفك تشفير المفتاح — لو ضاع، المفتاح الخاص
+      مش هينفع تاني (تقدر تولّد زوج جديد، بس المفاتيح القديمة بتوقف).</p>
+
+    <div id="setup-tabs" class="row" style="margin:10px 0">
+      <button id="tab-gen" type="button">ولّد زوج مفاتيح جديد</button>
+      <button id="tab-imp" type="button" class="sec">عندي مفتاح خاص قديم</button>
+    </div>
+
+    <div id="gen-box">
+      <label>باسورد (10 حروف على الأقل)</label>
+      <input id="pw1" type="password" autocomplete="new-password" placeholder="اكتب باسورد قوي">
+      <label>الباسورد تاني</label>
+      <input id="pw2" type="password" autocomplete="new-password" placeholder="اكتبه تاني">
+      <div style="margin-top:14px"><button id="btn-gen" type="button">ولّد واحفظ المفتاح</button></div>
+    </div>
+
+    <div id="imp-box" class="hidden">
+      <label>المفتاح الخاص (PKCS#8 base64 أو 32 بايت hex)</label>
+      <textarea id="imp-key" rows="3" placeholder="الصق المفتاح الخاص هنا — مش بيتبعت لأي حتة"></textarea>
+      <label>باسورد جديد لتشفيره (10 حروف على الأقل)</label>
+      <input id="imp-pw1" type="password" autocomplete="new-password">
+      <label>الباسورد تاني</label>
+      <input id="imp-pw2" type="password" autocomplete="new-password">
+      <div style="margin-top:14px"><button id="btn-imp" type="button">استورد واحفظ</button></div>
+    </div>
+
+    <div id="setup-msg" class="msg"></div>
+  </section>
+
+  <!-- ===================== دخول ===================== -->
+  <section id="login" class="card hidden">
+    <h2>دخول</h2>
+    <p class="sm">اكتب باسوردك لفك تشفير المفتاح الخاص. الباسورد الغلط مش بيوقّع أي مفتاح.</p>
+    <label>الباسورد</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button id="btn-login" type="button">دخول</button>
+      <button id="btn-reset" type="button" class="sec">نسيت الباسورد — إعداد جديد</button>
+    </div>
+    <div id="login-msg" class="msg"></div>
+  </section>
+
+  <!-- ===================== المولّد ===================== -->
+  <section id="app" class="hidden">
+    <div class="card">
+      <h2>المفتاح العام</h2>
+      <p class="sm">السطر ده هو اللي بيتحط في السيرفر عشان يقبل مفاتيحك. ابعته لمهندس NOVACORE مرة واحدة.</p>
+      <div id="pub" class="pub">—</div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btn-copy-pub" type="button" class="sec">انسخ السطر ده</button>
+        <button id="btn-lock" type="button" class="sec">اقفل الصفحة</button>
+      </div>
+      <div id="pub-msg" class="msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>مفتاح ترخيص جديد</h2>
+      <div class="row">
+        <div>
+          <label>اسم العميل</label>
+          <input id="customer" placeholder="مثال: شركة النيل للتجارة">
+        </div>
+        <div>
+          <label>عدد الأجهزة</label>
+          <input id="devices" type="number" min="1" step="1" value="10">
+        </div>
+        <div>
+          <label>تاريخ الانتهاء</label>
+          <input id="expires" type="date">
+        </div>
+      </div>
+      <label>ملاحظة (اختياري)</label>
+      <input id="note" placeholder="مثال: دفعة أولى — 3 أقساط">
+      <div style="margin-top:14px"><button id="btn-make" type="button">ولّد المفتاح</button></div>
+      <div id="make-msg" class="msg"></div>
+
+      <div id="out" class="hidden" style="margin-top:14px">
+        <div id="key" class="keybox"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btn-copy-key" type="button">انسخ المفتاح</button>
+          <span class="muted" id="out-sum" style="font-size:12.5px;align-self:center"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>لو المفتاح اترفض على السيرفر</h2>
+      <p class="sm">
+        السيرفر بيقبل بس المفاتيح الموقّعة بالمفتاح الخاص اللي مفتاحه العام متثبّت جواه.
+        أي مفتاح من مجموعة مفاتيح قديمة هيتعرض له الرسالة «توقيع مفتاح الترخيص غير صالح» —
+        يعني المفتاح مش صادر من المفتاح الحالي، مش إنه تالف. الحل: مفتاح جديد من الصفحة دي
+        بعد ما السطر فوق يتحط في السيرفر.
+      </p>
+    </div>
+  </section>
+
+  <footer>Developed By Eng. Mahmoud Abdelwahab</footer>
+</div>
+
+<script>
+"use strict";
+/* ================= أدوات ================= */
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+
+function b64u(buf){
+  const b = new Uint8Array(buf);
+  let s = "";
+  for (let i=0;i<b.length;i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function unb64u(str){
+  const s = str.replace(/-/g,"+").replace(/_/g,"/");
+  const pad = s + "=".repeat((4 - s.length % 4) % 4);
+  const bin = atob(pad);
+  const out = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function hex(buf){
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+function hexToBytes(s){
+  s = (s||"").trim().replace(/^0x/i,"");
+  if (s.length % 2) throw new Error("نص hex غلط.");
+  const out = new Uint8Array(s.length/2);
+  for (let i=0;i<out.length;i++) out[i] = parseInt(s.substr(i*2,2),16);
+  return out;
+}
+function unhex(s){
+  s = (s||"").trim().replace(/^0x/i,"");
+  if (!/^[0-9a-fA-F]{64}$/.test(s)) throw new Error("المفتاح لازم يكون 64 حرف hex (32 بايت).");
+  return hexToBytes(s);
+}
+function say(el, text, ok){
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+function hide(el){ el.className = "msg"; el.textContent = ""; }
+
+/* ================= تشفير المفتاح الخاص ================= */
+const STORE = "nv_license_v1";
+const ITER = 250000;
+
+async function deriveKey(password, salt){
+  const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {name:"PBKDF2", salt, iterations:ITER, hash:"SHA-256"},
+    base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+
+async function sealPrivate(pkcs8, password, pubHex){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, pkcs8);
+  const rec = {v:1, salt:b64u(salt), iv:b64u(iv), ct:b64u(ct), pub:pubHex, at:Date.now()};
+  localStorage.setItem(STORE, JSON.stringify(rec));
+  return rec;
+}
+
+async function openPrivate(password){
+  const rec = JSON.parse(localStorage.getItem(STORE) || "null");
+  if (!rec) throw new Error("مفيش مفتاح محفوظ على الجهاز ده.");
+  const key = await deriveKey(password, unb64u(rec.salt));
+  let pkcs8;
+  try {
+    pkcs8 = await crypto.subtle.decrypt({name:"AES-GCM", iv:unb64u(rec.iv)}, key, unb64u(rec.ct));
+  } catch (e) {
+    throw new Error("الباسورد غلط — المفتاح الخاص ما اتفكّش.");
+  }
+  const priv = await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]);
+  return {priv, pub:rec.pub};
+}
+
+/* ================= Ed25519 ================= */
+const PKCS8_PREFIX = "302e020100300506032b657004220420";   // غلاف PKCS#8 لبذرة Ed25519 خام
+
+async function newPair(){
+  if (!crypto.subtle || !crypto.subtle.generateKey) throw new Error("المتصفح مش بيدعم WebCrypto.");
+  try {
+    const kp = await crypto.subtle.generateKey({name:"Ed25519"}, true, ["sign","verify"]);
+    const pkcs8 = await crypto.subtle.exportKey("pkcs8", kp.privateKey);
+    const rawPub = await crypto.subtle.exportKey("raw", kp.publicKey);
+    return {pkcs8, pub:hex(rawPub)};
+  } catch (e) {
+    throw new Error("المتصفح ده مش بيدعم Ed25519. استخدم Chrome أو Edge حديث (137 أو أحدث).");
+  }
+}
+
+async function importExisting(text){
+  const t = (text || "").trim();
+  if (!t) throw new Error("الصق المفتاح الخاص الأول.");
+  if (/^[0-9a-fA-F]{64}$/.test(t.replace(/^0x/i,""))) {
+    const seed = unhex(t);
+    const prefix = hexToBytes(PKCS8_PREFIX);
+    const der = new Uint8Array(prefix.length + 32);
+    der.set(prefix, 0); der.set(seed, prefix.length);
+    return {pkcs8: der.buffer, pub: await pubFromPkcs8(der.buffer)};
+  }
+  let der;
+  try { der = unb64u(t); } catch (e) { throw new Error("المفتاح مش base64 صالح."); }
+  if (der.length < 40) throw new Error("المفتاح قصير — اتأكد إنك نسخته كامل.");
+  return {pkcs8: der.buffer, pub: await pubFromPkcs8(der.buffer)};
+}
+
+async function pubFromPkcs8(pkcs8){
+  // المفتاح العام بيطلع من تصدير JWK للمفتاح الخاص: jwk.x هو المفتاح العام (base64url).
+  const priv = await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, true, ["sign"]);
+  try {
+    const jwk = await crypto.subtle.exportKey("jwk", priv);
+    if (jwk && jwk.x) return hex(unb64u(jwk.x));
+  } catch (e) {}
+  return "";
+}
+
+async function signKey(priv, payload){
+  const raw = enc.encode(JSON.stringify(payload));
+  const sig = await crypto.subtle.sign({name:"Ed25519"}, priv, raw);
+  return "NU1." + b64u(raw) + "." + b64u(sig);
+}
+
+/* ================= الواجهة ================= */
+let SESSION = null;   // {priv, pub}
+
+function show(which){
+  for (const id of ["setup","login","app"]) $(id).classList.add("hidden");
+  $(which).classList.remove("hidden");
+}
+
+function fmtDate(sec){
+  const d = new Date(sec*1000);
+  return d.toISOString().slice(0,10);
+}
+
+function pubLine(pubHex){
+  return pubHex ? pubHex : "—";
+}
+
+function renderApp(){
+  $("pub").textContent = pubLine(SESSION.pub);
+  show("app");
+  if (!$("expires").value){
+    const d = new Date(); d.setFullYear(d.getFullYear()+1);
+    $("expires").value = d.toISOString().slice(0,10);
+  }
+}
+
+function boot(){
+  const rec = JSON.parse(localStorage.getItem(STORE) || "null");
+  if (rec && rec.ct) { show("login"); $("pw").focus(); }
+  else { show("setup"); }
+}
+
+/* إعداد: توليد */
+$("tab-gen").onclick = () => {
+  $("tab-gen").className = ""; $("tab-imp").className = "sec";
+  $("gen-box").classList.remove("hidden"); $("imp-box").classList.add("hidden");
+};
+$("tab-imp").onclick = () => {
+  $("tab-imp").className = ""; $("tab-gen").className = "sec";
+  $("imp-box").classList.remove("hidden"); $("gen-box").classList.add("hidden");
+};
+
+$("btn-gen").onclick = async () => {
+  const m = $("setup-msg"); hide(m);
+  const p1 = $("pw1").value, p2 = $("pw2").value;
+  if (p1.length < 10) return say(m, "الباسورد لازم 10 حروف على الأقل.", false);
+  if (p1 !== p2) return say(m, "الباسوردين مش زي بعض.", false);
+  try {
+    const {pkcs8, pub} = await newPair();
+    await sealPrivate(pkcs8, p1, pub);
+    SESSION = {priv: await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]), pub};
+    $("pw1").value = $("pw2").value = "";
+    renderApp();
+    say($("pub-msg"), "اتولّد زوج مفاتيح جديد على الجهاز ده. ابعت السطر فوق لمهندس NOVACORE.", true);
+  } catch (e) {
+    say(m, e.message || "حصلت مشكلة في توليد المفتاح.", false);
+  }
+};
+
+/* إعداد: استيراد */
+$("btn-imp").onclick = async () => {
+  const m = $("setup-msg"); hide(m);
+  const p1 = $("imp-pw1").value, p2 = $("imp-pw2").value;
+  if (p1.length < 10) return say(m, "الباسورد لازم 10 حروف على الأقل.", false);
+  if (p1 !== p2) return say(m, "الباسوردين مش زي بعض.", false);
+  try {
+    const {pkcs8, pub} = await importExisting($("imp-key").value);
+    await sealPrivate(pkcs8, p1, pub);
+    SESSION = {priv: await crypto.subtle.importKey("pkcs8", pkcs8, {name:"Ed25519"}, false, ["sign"]), pub};
+    $("imp-key").value = $("imp-pw1").value = $("imp-pw2").value = "";
+    renderApp();
+    say($("pub-msg"), pub ? "المفتاح اتستورد واتشفّر. ابعت السطر فوق." :
+        "المفتاح اتستورد، بس المتصفح مش عارف يطلع المفتاح العام — هاته من مصدره.", pub ? true : false);
+  } catch (e) {
+    say(m, e.message || "المفتاح مش مقروء.", false);
+  }
+};
+
+/* دخول */
+$("btn-login").onclick = async () => {
+  const m = $("login-msg"); hide(m);
+  try {
+    const {priv, pub} = await openPrivate($("pw").value);
+    SESSION = {priv, pub};
+    $("pw").value = "";
+    renderApp();
+  } catch (e) {
+    say(m, e.message || "دخول فشل.", false);
+  }
+};
+$("pw").addEventListener("keydown", (e)=>{ if (e.key === "Enter") $("btn-login").click(); });
+
+$("btn-reset").onclick = () => {
+  if (!confirm("ده هيمسح المفتاح المشفّر من الجهاز ده. المفاتيح اللي وزّعتها هتفضل زي ما هي. نكمل؟")) return;
+  localStorage.removeItem(STORE);
+  show("setup");
+};
+
+$("btn-lock").onclick = () => { SESSION = null; boot(); };
+
+/* توليد المفتاح */
+$("btn-make").onclick = async () => {
+  const m = $("make-msg"); hide(m);
+  if (!SESSION) return say(m, "لازم تدخل الأول.", false);
+  const customer = $("customer").value.trim();
+  const devices = parseInt($("devices").value, 10);
+  const dateStr = $("expires").value;
+  if (customer.length < 2) return say(m, "اكتب اسم العميل.", false);
+  if (!(devices > 0)) return say(m, "عدد الأجهزة لازم يكون رقم أكبر من صفر.", false);
+  if (!dateStr) return say(m, "اختار تاريخ الانتهاء.", false);
+  const exp = Math.floor(new Date(dateStr + "T23:59:59Z").getTime() / 1000);
+  if (!(exp > 0)) return say(m, "تاريخ الانتهاء مش صالح.", false);
+  if (exp * 1000 < Date.now()) return say(m, "تاريخ الانتهاء في الماضي.", false);
+  const payload = {customer, devices, expires: exp};
+  const note = $("note").value.trim();
+  if (note) payload.note = note;
+  try {
+    const key = await signKey(SESSION.priv, payload);
+    $("key").textContent = key;
+    $("out").classList.remove("hidden");
+    $("out-sum").textContent = "العميل: " + customer + " · الأجهزة: " + devices + " · ينتهي: " + fmtDate(exp);
+    say(m, "المفتاح جاهز — انسخه زي ما هو.", true);
+  } catch (e) {
+    say(m, e.message || "التوقيع فشل.", false);
+  }
+};
+
+/* نسخ */
+function copyText(text, okEl, okMsg){
+  const done = () => say(okEl, okMsg, true);
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch(e) { alert(text); }
+  document.body.removeChild(ta);
+}
+$("btn-copy-key").onclick = () => copyText($("key").textContent, $("make-msg"), "المفتاح اتنسخ.");
+$("btn-copy-pub").onclick = () => copyText($("pub").textContent, $("pub-msg"), "سطر المفتاح العام اتنسخ.");
+
+boot();
+</script>
+</body>
+</html>
